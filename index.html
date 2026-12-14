@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>So Sánh Mã QR Bằng Camera (Fixed V7)</title>
+    <title>So Sánh Mã QR Bằng Camera (V8)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.0.4/dist/jsQR.min.js"></script>
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        body { font-family: sans-serif; background-color: #f3f4f6; }
         .camera-container {
             position: relative;
             width: 100%;
@@ -31,7 +31,7 @@
             left: 50%;
             width: 80%;
             height: 80%;
-            border: 4px solid rgba(255, 255, 255, 0.7); 
+            border: 4px solid rgba(255, 255, 255, 0.7);
             border-radius: 8px;
             transform: translate(-50%, -50%);
             pointer-events: none;
@@ -41,18 +41,18 @@
 <body class="p-6 flex items-center justify-center min-h-screen">
 
     <div class="w-full max-w-2xl bg-white p-8 rounded-xl shadow-2xl border border-gray-100">
-        <h1 class="text-3xl font-bold text-gray-800 text-center mb-4">Quét & So Sánh Mã QR Bằng Camera (Fixed V7)</h1>
+        <h1 class="text-2xl font-bold text-gray-800 text-center mb-4">Quét &amp; So Sánh Mã QR (V8)</h1>
         <p class="text-center text-gray-500 mb-6" id="scan-instruction">Nhấn "Bật Camera" để bắt đầu quét Mã QR 1.</p>
 
-        <button id="startButton" class="w-full mb-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition duration-150">
+        <button type="button" id="startButton" class="w-full mb-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-md">
             Bật Camera
         </button>
 
         <div class="camera-container mb-6 scanner-frame">
-            <video id="video" playsinline></video>
+            <video id="video" playsinline muted></video>
             <canvas id="canvas" class="hidden"></canvas>
             <div id="loadingMessage" class="p-4 bg-yellow-100 text-yellow-700 text-center hidden">Đang tải camera... Vui lòng cấp quyền!</div>
-            <div id="noCameraMessage" class="p-4 bg-red-100 text-red-700 text-center hidden">Lỗi: Không tìm thấy camera hoặc quyền bị từ chối.</div>
+            <div id="noCameraMessage" class="p-4 bg-red-100 text-red-700 text-center hidden">Lỗi camera.</div>
         </div>
 
         <div class="grid md:grid-cols-2 gap-6 mb-8">
@@ -67,34 +67,256 @@
                 <span id="status2" class="text-sm text-gray-600 font-medium"></span>
             </div>
         </div>
-        
+
         <div class="text-center p-6 border-4 rounded-xl shadow-lg border-gray-300" id="resultBox">
             <h2 class="text-xl font-bold mb-2 text-gray-700">KẾT QUẢ SO SÁNH:</h2>
-            <div id="comparisonResult" class="text-4xl font-extrabold text-gray-400">
-                Đang chờ...
-            </div>
-            <button id="resetButton" class="mt-3 bg-gray-500 hover:bg-gray-600 text-white text-sm py-1 px-3 rounded hidden" onclick="resetApp()">Quét lại</button>
+            <div id="comparisonResult" class="text-4xl font-extrabold text-gray-400">Đang chờ...</div>
+            <button type="button" id="resetButton" class="mt-3 bg-gray-500 hover:bg-gray-600 text-white text-sm py-1 px-3 rounded hidden">Quét lại</button>
             <p class="text-sm text-gray-500 mt-2">So sánh chuỗi con nằm giữa dấu '|' thứ nhất và thứ hai.</p>
         </div>
-        
+
         <audio id="okSoundPlayer" src="./sounds/ok_sound.mp3" preload="auto"></audio>
         <audio id="ngSoundPlayer" src="./sounds/ng_sound.wav" preload="auto"></audio>
-        
     </div>
 
     <script>
-        const video = document.getElementById('video');
-        const canvasElement = document.getElementById('canvas');
-        const canvas = canvasElement.getContext('2d');
-        const startButton = document.getElementById('startButton');
-        const loadingMessage = document.getElementById('loadingMessage');
-        const noCameraMessage = document.getElementById('noCameraMessage');
-        const extracted1Element = document.getElementById('extracted1');
-        const extracted2Element = document.getElementById('extracted2');
-        const comparisonResultElement = document.getElementById('comparisonResult');
-        const resultBox = document.getElementById('resultBox');
-        const qr1Box = document.getElementById('qr1-box');
-        const qr2Box = document.getElementById('qr2-box');
-        const resetButton = document.getElementById('resetButton');
-        const instructionElement = document.getElementById('scan-instruction');
-        const status1Element = document.get
+        var video = document.getElementById('video');
+        var canvasElement = document.getElementById('canvas');
+        var canvas = canvasElement.getContext('2d');
+        var startButton = document.getElementById('startButton');
+        var loadingMessage = document.getElementById('loadingMessage');
+        var noCameraMessage = document.getElementById('noCameraMessage');
+        var extracted1Element = document.getElementById('extracted1');
+        var extracted2Element = document.getElementById('extracted2');
+        var comparisonResultElement = document.getElementById('comparisonResult');
+        var resultBox = document.getElementById('resultBox');
+        var qr1Box = document.getElementById('qr1-box');
+        var qr2Box = document.getElementById('qr2-box');
+        var resetButton = document.getElementById('resetButton');
+        var instructionElement = document.getElementById('scan-instruction');
+        var status1Element = document.getElementById('status1');
+        var status2Element = document.getElementById('status2');
+        var okSoundPlayer = document.getElementById('okSoundPlayer');
+        var ngSoundPlayer = document.getElementById('ngSoundPlayer');
+
+        var isScanning = false;
+        var stream = null;
+        var qrFullContent1 = null;
+        var qrFullContent2 = null;
+        var qrExtracted1 = null;
+        var qrExtracted2 = null;
+        var isScanningCode1 = true;
+
+        function playSound(type) {
+            var player = type === 'OK' ? okSoundPlayer : ngSoundPlayer;
+            if (!player) return;
+            player.pause();
+            player.currentTime = 0;
+            player.play().catch(function(e) {});
+        }
+
+        function extractSpecificCode(fullContent) {
+            if (!fullContent) return null;
+            var parts = fullContent.split('|');
+            return parts.length > 1 ? parts[1].trim() : null;
+        }
+
+        function tick() {
+            if (!isScanning) return;
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvasElement.height = video.videoHeight;
+                canvasElement.width = video.videoWidth;
+                canvas.drawImage(video, 0, 0, canvasElement.width, canvasElement.height);
+
+                if (typeof jsQR === 'function') {
+                    var imageData = canvas.getImageData(0, 0, canvasElement.width, canvasElement.height);
+                    var code = jsQR(imageData.data, imageData.width, imageData.height, {
+                        inversionAttempts: 'dontInvert'
+                    });
+
+                    if (code) {
+                        var extractedCode = extractSpecificCode(code.data);
+                        if (extractedCode) {
+                            if (isScanningCode1) {
+                                qrFullContent1 = code.data;
+                                qrExtracted1 = extractedCode;
+                                extracted1Element.textContent = extractedCode;
+                                qr1Box.classList.add('border-green-400');
+                                qr1Box.classList.remove('border-indigo-200');
+                                status1Element.textContent = 'ĐÃ LƯU!';
+                                status1Element.classList.remove('text-yellow-600');
+                                status1Element.classList.add('text-green-600');
+
+                                isScanningCode1 = false;
+                                instructionElement.classList.remove('text-red-600');
+                                instructionElement.textContent = 'Mã 1 đã lưu. Bây giờ quét MÃ QR THỨ HAI.';
+                                status2Element.textContent = 'Đang chờ quét...';
+                                status2Element.classList.add('text-yellow-600');
+                            } else if (code.data !== qrFullContent1) {
+                                qrFullContent2 = code.data;
+                                qrExtracted2 = extractedCode;
+                                extracted2Element.textContent = extractedCode;
+                                qr2Box.classList.add('border-green-400');
+                                qr2Box.classList.remove('border-purple-200');
+                                status2Element.textContent = 'ĐÃ LƯU!';
+                                status2Element.classList.remove('text-yellow-600');
+                                status2Element.classList.add('text-green-600');
+
+                                stopCamera();
+                                compareContents();
+                                return;
+                            } else {
+                                instructionElement.textContent = 'Vui lòng quét MÃ QR THỨ HAI KHÁC.';
+                                instructionElement.classList.add('text-red-600');
+                            }
+                        } else {
+                            instructionElement.textContent = 'Lỗi: Mã QR thiếu dấu phân cách.';
+                            instructionElement.classList.add('text-red-600');
+                        }
+                    }
+                }
+            }
+            requestAnimationFrame(tick);
+        }
+
+        function compareContents() {
+            resetButton.classList.remove('hidden');
+            instructionElement.classList.remove('text-red-600');
+            instructionElement.textContent = 'Quét hoàn tất. Nhấn Quét lại để bắt đầu.';
+
+            if (qrExtracted1 !== null && qrExtracted2 !== null && qrExtracted1 === qrExtracted2) {
+                comparisonResultElement.textContent = 'OK';
+                playSound('OK');
+                comparisonResultElement.classList.remove('text-red-600', 'text-gray-400');
+                comparisonResultElement.classList.add('text-green-600');
+                resultBox.classList.remove('border-red-400', 'border-gray-300');
+                resultBox.classList.add('border-green-400');
+            } else {
+                comparisonResultElement.textContent = 'NG';
+                playSound('NG');
+                comparisonResultElement.classList.remove('text-green-600', 'text-gray-400');
+                comparisonResultElement.classList.add('text-red-600');
+                resultBox.classList.remove('border-green-400', 'border-gray-300');
+                resultBox.classList.add('border-red-400');
+            }
+        }
+
+        function startCamera() {
+            isScanning = true;
+            loadingMessage.classList.remove('hidden');
+            noCameraMessage.classList.add('hidden');
+            startButton.disabled = true;
+            startButton.textContent = 'Đang khởi động...';
+            instructionElement.textContent = 'Đang tải camera... Vui lòng chờ.';
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                stopCamera();
+                loadingMessage.classList.add('hidden');
+                noCameraMessage.textContent = 'Trình duyệt không hỗ trợ mở camera trên kết nối hiện tại.';
+                noCameraMessage.classList.remove('hidden');
+                startButton.disabled = false;
+                return;
+            }
+
+            try {
+                okSoundPlayer.muted = true;
+                ngSoundPlayer.muted = true;
+                okSoundPlayer.play().then(function() {
+                    okSoundPlayer.pause();
+                    okSoundPlayer.muted = false;
+                    okSoundPlayer.currentTime = 0;
+                }).catch(function() { okSoundPlayer.muted = false; });
+
+                ngSoundPlayer.play().then(function() {
+                    ngSoundPlayer.pause();
+                    ngSoundPlayer.muted = false;
+                    ngSoundPlayer.currentTime = 0;
+                }).catch(function() { ngSoundPlayer.muted = false; });
+            } catch (e) {}
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+                .then(function(s) {
+                    stream = s;
+                    video.srcObject = stream;
+                    video.setAttribute('playsinline', true);
+                    video.play();
+
+                    video.classList.add('active');
+                    loadingMessage.classList.add('hidden');
+                    startButton.textContent = 'Tắt Camera';
+                    startButton.disabled = false;
+                    startButton.classList.remove('bg-indigo-600');
+                    startButton.classList.add('bg-red-500');
+
+                    video.onloadedmetadata = function() {
+                        instructionElement.textContent = isScanningCode1 ? 'Đang quét MÃ QR 1...' : 'Đang quét MÃ QR 2...';
+                        requestAnimationFrame(tick);
+                    };
+                })
+                .catch(function(err) {
+                    stopCamera();
+                    loadingMessage.classList.add('hidden');
+                    noCameraMessage.textContent = 'Lỗi camera: ' + err.name + ' - ' + err.message;
+                    noCameraMessage.classList.remove('hidden');
+                    startButton.disabled = false;
+                    instructionElement.textContent = 'Không thể truy cập camera.';
+                });
+        }
+
+        function stopCamera() {
+            isScanning = false;
+            if (stream) {
+                stream.getTracks().forEach(function(track) { track.stop(); });
+                stream = null;
+            }
+            video.classList.remove('active');
+            startButton.textContent = 'Bật Camera';
+            startButton.classList.remove('bg-red-500');
+            startButton.classList.add('bg-indigo-600');
+        }
+
+        function resetApp() {
+            stopCamera();
+            qrFullContent1 = null;
+            qrFullContent2 = null;
+            qrExtracted1 = null;
+            qrExtracted2 = null;
+            isScanningCode1 = true;
+
+            extracted1Element.textContent = 'Chưa quét';
+            extracted2Element.textContent = 'Chưa quét';
+            instructionElement.classList.remove('text-red-600');
+            instructionElement.textContent = 'Nhấn "Bật Camera" để bắt đầu quét Mã QR 1.';
+
+            comparisonResultElement.textContent = 'Đang chờ...';
+            comparisonResultElement.classList.remove('text-green-600', 'text-red-600');
+            comparisonResultElement.classList.add('text-gray-400');
+            resultBox.classList.remove('border-green-400', 'border-red-400');
+            resultBox.classList.add('border-gray-300');
+
+            qr1Box.classList.remove('border-green-400');
+            qr1Box.classList.add('border-indigo-200');
+            qr2Box.classList.remove('border-green-400');
+            qr2Box.classList.add('border-purple-200');
+
+            status1Element.textContent = 'Chờ quét...';
+            status1Element.classList.remove('text-green-600');
+            status1Element.classList.add('text-yellow-600');
+            status2Element.textContent = '';
+            status2Element.classList.remove('text-yellow-600', 'text-green-600');
+            resetButton.classList.add('hidden');
+        }
+
+        startButton.onclick = function() {
+            if (isScanning) {
+                stopCamera();
+            } else {
+                startCamera();
+            }
+        };
+
+        resetButton.onclick = resetApp;
+        resetApp();
+    </script>
+</body>
+</html>
